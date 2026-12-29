@@ -5,6 +5,22 @@ import { SpeechMarkdown } from '../src/SpeechMarkdown';
 describe('dj-section normal to dj to normal', () => {
   const speech = new SpeechMarkdown();
 
+  test('starts a section on the next line without a blank line', () => {
+    const compact = 'Hello\n#[dj]\nMusic\n#[defaults]\nDone';
+    const ssml = speech.toSSML(compact, { platform: 'amazon-alexa' });
+
+    expect(ssml).toContain('<amazon:domain name="music">\nMusic\n</amazon:domain>');
+    expect(ssml).not.toContain('#[');
+    expect(speech.toText(compact, { preserveEmptyLines: false })).toBe(
+      'Hello\nMusic\nDone',
+    );
+  });
+
+  test('leaves inline markers and incomplete tags in the paragraph', () => {
+    const text = 'Hello #[dj]\n#[unknown]\n#[dj\n#[voice:"Kendra]\n#heading';
+    expect(speech.toText(text)).toBe(text);
+  });
+
   const markdown = dedent`
     Normal speech.
 

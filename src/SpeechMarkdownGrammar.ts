@@ -392,17 +392,19 @@ export function speechMarkdownGrammar(myna: any): any {
     this.sectionModifierValue = m.seq(
       colon,
       m.choice(
-        m.singleQuoted(this.sectionModifierText),
-        m.doubleQuoted(this.sectionModifierText),
+        m.seq("'", this.sectionModifierText, "'"),
+        m.seq('"', this.sectionModifierText, '"'),
       ),
     );
     this.sectionModifierKeyOptionalValue = m.seq(
       this.sectionModifierKey,
       this.sectionModifierValue.opt,
     ).ast;
-    this.sectionModifier = m.bracketed(
-      m.delimited(this.sectionModifierKeyOptionalValue.ws, semicolon),
+    const sectionModifiers = m.delimited(
+      this.sectionModifierKeyOptionalValue.ws,
+      semicolon,
     );
+    this.sectionModifier = m.bracketed(sectionModifiers);
     this.section = m.seq('#', this.sectionModifier).ast;
 
     // values
@@ -461,7 +463,14 @@ export function speechMarkdownGrammar(myna: any): any {
     this.lineEnd = m.newLine.or(m.assert(m.end)).ast;
     this.emptyLine = m.char(' \t').zeroOrMore.then(m.newLine).ast;
     this.restOfLine = m.seq(this.inline.zeroOrMore).then(this.lineEnd);
-    this.simpleLine = m.seq(this.emptyLine.not, m.notEnd, this.restOfLine).ast;
+    // Look ahead without the assertions in m.bracketed so incomplete tags stay text.
+    const sectionStart = m.seq('#[', m.ws, sectionModifiers, m.ws, ']');
+    this.simpleLine = m.seq(
+      this.emptyLine.not,
+      m.notEnd,
+      sectionStart.not,
+      this.restOfLine,
+    ).ast;
     this.paragraph = this.simpleLine.oneOrMore.ast;
 
     this.content = m.choice(this.section, this.paragraph, this.emptyLine);
